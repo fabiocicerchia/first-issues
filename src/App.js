@@ -22,6 +22,12 @@ import "./App.css";
 import styles from "./Styles.js";
 import { githubClientId } from "./config.js"
 
+// Both default to the local dev setup, as they always have. They are read from
+// the build environment so a deployed instance does not have to ship pointing
+// at localhost.
+const PROXY_URL = process.env.REACT_APP_PROXY_URL || "http://localhost:5000/authenticate";
+const REDIRECT_URI = process.env.REACT_APP_REDIRECT_URI || "http://localhost:3000/first-issues";
+
 class App extends React.Component {
   constructor() {
     super();
@@ -43,6 +49,7 @@ class App extends React.Component {
     this.handleChangeProjects = this.handleChangeProjects.bind(this);
     this.startLoadingStarred  = this.startLoadingStarred.bind(this);
     this.loadStarred          = this.loadStarred.bind(this);
+    this.startLogin           = this.startLogin.bind(this);
   }
 
   static defaultProps = {
@@ -118,8 +125,12 @@ class App extends React.Component {
           })
         }
       );
-    } else if (!this.state.ghtoken && code !== "" && state !== "" /*&& state === ls.get("ghstate")*/) {
-      let proxy_url = "http://localhost:5000/authenticate";
+    } else if (!this.state.ghtoken && code && state && state === ls.get("ghstate")) {
+      // Single-use: drop the stored state as soon as it has matched, so a
+      // replayed callback URL cannot be redeemed a second time.
+      ls.remove("ghstate");
+
+      let proxy_url = PROXY_URL;
       axios
         .post(proxy_url, {"code": code, "redirect_uri": document.location.href})
         .then(data => {
@@ -268,12 +279,26 @@ class App extends React.Component {
     };
   }
 
-  rand() {
-    return Math.random().toString(36).substr(2); // remove `0.`
+  // The OAuth `state` parameter is the CSRF defence for the login flow, so it
+  // has to be unguessable. Math.random() is not: its output is predictable
+  // from previous values, which is enough to forge a matching state.
+  token() {
+    const bytes = new Uint8Array(32);
+    window.crypto.getRandomValues(bytes);
+
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
 
-  token() {
-    return this.rand() + this.rand(); // to make it longer
+  // Called when the user clicks the login button. The state is minted here,
+  // once per login attempt, rather than in render() — render ran on every
+  // update and overwrote the stored value each time, so by the time GitHub
+  // redirected back, the state to compare against was already a different one.
+  startLogin() {
+    const state = this.token();
+    ls.set("ghstate", state);
+
+    const ghlogin = `https://github.com/login/oauth/authorize?client_id=${this.state.clientId}&state=${state}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+    window.open(ghlogin, "_self");
   }
 
   render() {
@@ -284,12 +309,6 @@ class App extends React.Component {
       userButton = <Avatar alt={this.state.user.name} src={this.state.user.avatar} className={classes.small} />
     }
 
-    if (!this.state.ghtoken) {
-      ls.set("ghstate", this.token());
-    }
-    let state = ls.get("ghstate");
-    let ghlogin = `https://github.com/login/oauth/authorize?client_id=${this.state.clientId}&state=${state}&redirect_uri=http://localhost:3000/first-issues`;
-
     return (
       <div>
         <AppBar position="static">
@@ -298,7 +317,7 @@ class App extends React.Component {
               <MenuIcon />
             </IconButton>
             <Typography variant="h6" className={classes.heading}>FirstIssues {this.state.total}</Typography>
-            <IconButton className={classes.account} color="inherit" onClick={()=> window.open(ghlogin, "_self")}>
+            <IconButton className={classes.account} color="inherit" onClick={this.startLogin}>
               {userButton}
             </IconButton>
           </Toolbar>
