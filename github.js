@@ -35,33 +35,61 @@ var corsOptions = {
 }
 app.use(cors(corsOptions))
 
-app.post("/authenticate", (req, res) => {
-  const { redirect_uri, code } = req.body;
+// GitHub answers the token exchange with 200 and an `error` field rather than
+// an HTTP error status, so the body has to be inspected either way.
+const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";
+const EXCHANGE_TIMEOUT_MS = Number(process.env.EXCHANGE_TIMEOUT_MS || 10000);
+
+app.post("/authenticate", async (req, res) => {
+  const { redirect_uri, code } = req.body || {};
+
+  if (typeof code !== "string" || code === "") {
+    return res.status(400).json({ error: "missing_code" });
+  }
 
   const data = new FormData();
   data.append("client_id",     secrets.ghClientId);
   data.append("client_secret", secrets.ghClientSecret);
   data.append("code",          code);
-  data.append("redirect_uri",  redirect_uri);
+  if (typeof redirect_uri === "string" && redirect_uri !== "") {
+    data.append("redirect_uri", redirect_uri);
+  }
 
-  // Request to exchange code for an access token
-  fetch(`https://github.com/login/oauth/access_token`, {
-    method:  "POST",
-    body:    data,
-    headers: { "Accept": "application/json" },
-  })
-  .then(response => {
-    return response.json()
-  })
-  .then(response => {
-    let params = new URLSearchParams(response);
-    let respData = {
-      at: params.get("access_token"),
-      rt: params.get("refresh_token")
+  // Without a timeout a hung connection to GitHub pins a request forever.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), EXCHANGE_TIMEOUT_MS);
+
+  try {
+    // Request to exchange code for an access token
+    const response = await fetch(GITHUB_TOKEN_URL, {
+      method:  "POST",
+      body:    data,
+      headers: { "Accept": "application/json" },
+      signal:  abort.signal,
+    });
+    const body = await response.json();
+
+    // Never echo GitHub's error text back: it can quote the code and the
+    // client_id. The caller only needs to know the exchange failed.
+    if (!response.ok || body.error) {
+      return res.status(502).json({ error: "exchange_failed" });
     }
 
-    return res.status(200).json(respData);
-  });
+    const params = new URLSearchParams(body);
+
+    return res.status(200).json({
+      at: params.get("access_token"),
+      rt: params.get("refresh_token"),
+    });
+  } catch (err) {
+    // Previously this promise had no rejection handler at all, so a network
+    // blip took the whole process down with an unhandled rejection.
+    console.error("token exchange failed:", err.name);
+
+    return res.status(502).json({ error: "exchange_failed" });
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 const PORT = process.env.SERVER_PORT || 5000;
