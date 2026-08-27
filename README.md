@@ -1,68 +1,52 @@
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# first-issues
 
-## Available Scripts
+Find a good first issue to work on, across the projects you follow.
 
-In the project directory, you can run:
+A React single-page app served from GitHub Pages, plus a small Express service
+that performs the GitHub OAuth token exchange (the client secret cannot live in
+the browser, so something server-side has to hold it).
 
-### `npm start`
+## Running it
 
-Runs the app in the development mode.<br />
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+```sh
+npm install
+npm run dev      # the app, on http://localhost:3000
+npm run server   # the OAuth token-exchange service, on :5000
+```
 
-The page will reload if you make edits.<br />
-You will also see any lint errors in the console.
+Both are needed to log in; the app itself reads public issues without one.
 
-### `npm test`
+| script | what it does |
+| --- | --- |
+| `npm run dev` | Vite dev server on :3000 (the port the OAuth callback is registered against) |
+| `npm run build` | production bundle into `build/` |
+| `npm run preview` | serve `build/` locally, as deployed |
+| `npm test` | vitest, once |
+| `npm run test:watch` | vitest, watching |
+| `npm run server` | the Express OAuth service |
 
-Launches the test runner in the interactive watch mode.<br />
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Configuration
 
-### `npm run build`
+The frontend reads these at build time. Vite only exposes variables prefixed
+`VITE_` to client code, so put them in `.env` (git-ignored):
 
-Builds the app for production to the `build` folder.<br />
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| variable | default | |
+| --- | --- | --- |
+| `VITE_GITHUB_CLIENT_ID` | *empty* | OAuth app client id — public, it appears in the authorize URL |
+| `VITE_PROXY_URL` | `http://localhost:5000/authenticate` | where the app posts the OAuth code |
+| `VITE_REDIRECT_URI` | `http://localhost:3000/first-issues` | OAuth callback, must match the GitHub app |
 
-The build is minified and the filenames include the hashes.<br />
-Your app is ready to be deployed!
+The backend reads `secrets.cjs` at the repo root — **not** anything under
+`src/`. The client *secret* belongs there and only there: everything in `src/`
+is compiled into the browser bundle.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| variable | |
+| --- | --- |
+| `CORS_ORIGINS` | comma-separated allowlist for `/authenticate` (default: the GitHub Pages host + `http://localhost:3000`) |
+| `EXCHANGE_TIMEOUT_MS` | how long to wait on GitHub's token endpoint (default 10000) |
+| `SERVER_PORT` | default 5000 |
 
-### `npm run eject`
+## Deploying
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/code-splitting
-
-### Analyzing the Bundle Size
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size
-
-### Making a Progressive Web App
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app
-
-### Advanced Configuration
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/advanced-configuration
-
-### Deployment
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/deployment
-
-### `npm run build` fails to minify
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify
+`npm run build` writes `build/`, with asset paths under `/first-issues/` — the
+`base` in `vite.config.mjs`. Publish that directory to the `gh-pages` branch.
