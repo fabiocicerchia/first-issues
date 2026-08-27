@@ -24,9 +24,11 @@ import { githubClientId } from "./config.js"
 
 // Both default to the local dev setup, as they always have. They are read from
 // the build environment so a deployed instance does not have to ship pointing
-// at localhost.
-const PROXY_URL = process.env.REACT_APP_PROXY_URL || "http://localhost:5000/authenticate";
-const REDIRECT_URI = process.env.REACT_APP_REDIRECT_URI || "http://localhost:3000/first-issues";
+// at localhost. Set them in .env as VITE_PROXY_URL / VITE_REDIRECT_URI — Vite
+// only exposes variables under the VITE_ prefix to client code, which is what
+// stops an unrelated secret in the environment being inlined into the bundle.
+const PROXY_URL = import.meta.env.VITE_PROXY_URL || "http://localhost:5000/authenticate";
+const REDIRECT_URI = import.meta.env.VITE_REDIRECT_URI || "http://localhost:3000/first-issues";
 
 class App extends React.Component {
   constructor() {
