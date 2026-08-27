@@ -6,7 +6,7 @@ const express    = require("express"),
 ;
 const app = express();
 
-const secrets = require("./src/secrets.js");
+const secrets = require("./secrets.cjs");
 
 app.use(bodyParser.json());
 app.use(bodyParser.json({ type: "text/*" }));
