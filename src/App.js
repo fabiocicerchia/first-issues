@@ -106,11 +106,6 @@ class App extends React.Component {
     style2.rel = "stylesheet";
     document.body.appendChild(style2);
 
-    const script = document.createElement("script");
-    script.src = "https://unpkg.com/@material-ui/core@v4.4.0/umd/material-ui.production.min.js";
-    script.async = true;
-    document.body.appendChild(script);
-
     var urlParams = new URLSearchParams(window.location.search);
     let code = urlParams.get("code");
     let state = urlParams.get("state");
