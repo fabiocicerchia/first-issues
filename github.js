@@ -12,9 +12,25 @@ app.use(bodyParser.json());
 app.use(bodyParser.json({ type: "text/*" }));
 app.use(bodyParser.urlencoded({ extended: false }));
 
+// This endpoint holds the OAuth client secret and will exchange any code it is
+// given for an access token, so it must not answer to arbitrary origins. Set
+// CORS_ORIGINS to a comma-separated list to override; the default is the app's
+// own GitHub Pages host plus the local dev server.
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ||
+  "https://fabiocicerchia.github.io,http://localhost:3000")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 var corsOptions = {
   origin: function (origin, callback) {
-    callback(null, true);
+    // A missing Origin is a non-browser client (curl, a server) — CORS has
+    // nothing to say about those, so let them through unlabelled.
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
   }
 }
 app.use(cors(corsOptions))
