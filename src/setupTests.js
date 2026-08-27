@@ -1,5 +1,15 @@
-// jest-dom adds custom jest matchers for asserting on DOM nodes.
-// allows you to do things like:
-// expect(element).toHaveTextContent(/react/i)
-// learn more: https://github.com/testing-library/jest-dom
-import '@testing-library/jest-dom/extend-expect';
+// jest-dom's matchers (toBeInTheDocument, toHaveTextContent, ...), registered
+// against vitest's expect. `globals: true` in vite.config.mjs is what makes
+// the import shape below the same one jest used.
+import "@testing-library/jest-dom";
+
+// jsdom implements neither of these, and ScrollComponent builds an
+// IntersectionObserver in componentDidMount — so without a stub every test
+// that mounts <App /> dies before it asserts anything.
+if (!global.IntersectionObserver) {
+  global.IntersectionObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
