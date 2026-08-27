@@ -19,7 +19,7 @@ import {
   IconButton,
 } from "@material-ui/core";
 import "./App.css";
-import styles from "./styles.js";
+import styles from "./Styles.js";
 import { githubClientId } from "./config.js"
 
 class App extends React.Component {

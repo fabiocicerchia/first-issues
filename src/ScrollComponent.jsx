@@ -1,6 +1,6 @@
 import React, { Component } from "react";
 import axios from "axios";
-import styles from "./styles.js";
+import styles from "./Styles.js";
 import PropTypes from "prop-types";
 import {
   Accordion,
