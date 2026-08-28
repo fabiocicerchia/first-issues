@@ -154,7 +154,11 @@ class ScrollComponent extends Component {
         var starred = this.state.starred;
 
         res.data.items.forEach(function(item) {
-          let project = item.repository_url.replace(/https:\/\/api.github.com\/repos\//, "")
+          // Dots escaped and the match anchored: unescaped, `api.github.com`
+          // also matches `apiXgithubYcom`, so a repository_url from anywhere
+          // would have been rewritten as though it came from GitHub
+          // (CodeQL js/incomplete-hostname-regexp).
+          let project = item.repository_url.replace(/^https:\/\/api\.github\.com\/repos\//, "")
           issues.push({
             page:     page,
             title:    item.title,
